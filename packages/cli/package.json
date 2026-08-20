@@ -1,0 +1,31 @@
+{
+  "name": "@archsafe/cli",
+  "version": "0.1.0",
+  "description": "CLI for ArchSafe — enforce architecture rules against a real TypeScript codebase in CI.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "archsafe": "./dist/bin.js"
+  },
+  "main": "./dist/cli.js",
+  "types": "./dist/cli.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/cli.d.ts",
+      "import": "./dist/cli.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup"
+  },
+  "dependencies": {
+    "@archsafe/core": "^0.1.0",
+    "@archsafe/typescript": "^0.1.0"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "archsafe-workspace",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsup": "^8.5.1",
+    "tsx": "^4.16.0",
+    "typescript": "^5.5.4",
+    "vitest": "^4.1.11"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "build": "npm run build -w @archsafe/core && npm run build -w @archsafe/typescript && npm run build -w @archsafe/cli",
+    "clean": "rm -rf packages/*/dist"
+  }
+}
