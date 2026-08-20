@@ -17,6 +17,10 @@
 <script>
   window.$docsify = {
     name: 'ArchSafe',
+    // not "README.md": Vercel's static file serving reserves that exact
+    // filename at the deployment root and returns its own 404 for it,
+    // even though the file is genuinely present in the deployed output.
+    homepage: 'home.md',
     loadSidebar: true,
     subMaxLevel: 3,
     auto2top: true,

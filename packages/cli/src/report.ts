@@ -344,6 +344,7 @@ export function toSarifReport(source: SourceModel, violations: Violation[]): obj
         tool: {
           driver: {
             name: "ArchSafe",
+            informationUri: "https://github.com/khapu2906/archsafe",
             rules: ruleIds.map((id) => ({
               id,
               shortDescription: { text: SARIF_RULE_DESCRIPTIONS[id] ?? id },

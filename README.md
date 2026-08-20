@@ -97,7 +97,7 @@ layer/module/public-API/preset model.
 
 ```
 docs/           concepts, every rule type with examples, CI/CD recipes
-                (see docs/README.md)
+                (see docs/home.md)
 
 packages/
   core/         framework-agnostic model, graph, rules, rule engine
@@ -355,8 +355,10 @@ npm run clean     # rm -rf packages/*/dist
   publish time, and during local dev `npm workspaces` links the local
   package regardless, since the local version satisfies the range.
 
-**Not yet resolved before an actual `npm publish`:** no git remote yet
-to put in `package.json`'s `repository` field — not something to fill
-in with a guessed value. (`@archsafe/core`, `@archsafe/typescript`,
-`@archsafe/cli` are all unclaimed on npm, and `LICENSE` — MIT — is in
-place.)
+Every package's `repository`/`homepage`/`bugs` point at
+[github.com/khapu2906/archsafe](https://github.com/khapu2906/archsafe).
+`@archsafe/core`, `@archsafe/typescript`, `@archsafe/cli` are all
+unclaimed on npm, and `LICENSE` (MIT) is in place — the only remaining
+step before an actual `npm publish` is turning this local directory
+into a git repo tracking that remote (`git init`, `git remote add
+origin ...`, push), which hasn't happened yet.

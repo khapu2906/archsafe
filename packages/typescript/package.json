@@ -3,6 +3,15 @@
   "version": "0.1.0",
   "description": "TypeScript Compiler API analyzer for ArchSafe — builds a symbol-level source model and dependency graph from real tsconfig.json projects.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/khapu2906/archsafe.git",
+    "directory": "packages/typescript"
+  },
+  "homepage": "https://github.com/khapu2906/archsafe/tree/main/packages/typescript#readme",
+  "bugs": {
+    "url": "https://github.com/khapu2906/archsafe/issues"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

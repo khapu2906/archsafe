@@ -3,6 +3,15 @@
   "version": "0.1.0",
   "description": "Architecture model, dependency graph, and rule engine for ArchSafe — framework-agnostic, no TypeScript-specific analysis.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/khapu2906/archsafe.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/khapu2906/archsafe/tree/main/packages/core#readme",
+  "bugs": {
+    "url": "https://github.com/khapu2906/archsafe/issues"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

@@ -1,6 +1,14 @@
 {
   "name": "archsafe-workspace",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/khapu2906/archsafe.git"
+  },
+  "homepage": "https://github.com/khapu2906/archsafe#readme",
+  "bugs": {
+    "url": "https://github.com/khapu2906/archsafe/issues"
+  },
   "type": "module",
   "workspaces": [
     "packages/*"
