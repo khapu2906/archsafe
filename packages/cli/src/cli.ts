@@ -17,14 +17,16 @@ import {
 import type { ArchSafeConfig } from "./config";
 import { loadConfig, buildAnalyzeOptions } from "./config";
 import { diffAgainstRef } from "./diff";
+import { toAgentRulesMarkdown, upsertMarkedBlock } from "./agent-rules";
 
 interface CliArgs {
-  command: "check" | "baseline" | "diff";
+  command: "check" | "baseline" | "diff" | "agent-rules";
   config: string;
   format: "cli" | "json" | "sarif" | "metrics" | "metrics-json" | "html" | "junit";
   baselinePath: string;
   useBaseline: boolean;
   diffBase?: string;
+  agentRulesWrite?: string;
 }
 
 function parseArgs(argv: string[]): CliArgs {
@@ -32,12 +34,13 @@ function parseArgs(argv: string[]): CliArgs {
     command: "check",
     config: "archsafe.config.ts",
     format: "cli",
-    baselinePath: ".archsafe-baselineon",
+    baselinePath: ".archsafe-baseline.json",
     useBaseline: false,
   };
   const positional = argv.filter((a) => !a.startsWith("-"));
   if (positional[0] === "baseline") args.command = "baseline";
   if (positional[0] === "diff") args.command = "diff";
+  if (positional[0] === "agent-rules") args.command = "agent-rules";
 
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -46,6 +49,7 @@ function parseArgs(argv: string[]): CliArgs {
     else if (a === "--baseline") args.useBaseline = true;
     else if (a === "--baseline-path") args.baselinePath = argv[++i];
     else if (a === "--base") args.diffBase = argv[++i];
+    else if (a === "--write") args.agentRulesWrite = argv[++i];
   }
   return args;
 }
@@ -64,6 +68,19 @@ export async function run(argv: string[]): Promise<number> {
   }
 
   const configDir = path.dirname(configPath);
+
+  if (args.command === "agent-rules") {
+    const markdown = toAgentRulesMarkdown(config, args.config);
+    if (args.agentRulesWrite) {
+      const targetPath = path.resolve(process.cwd(), args.agentRulesWrite);
+      const existing = fs.existsSync(targetPath) ? fs.readFileSync(targetPath, "utf8") : "";
+      fs.writeFileSync(targetPath, upsertMarkedBlock(existing, markdown));
+      console.log(`Wrote architecture constraints to ${args.agentRulesWrite}`);
+    } else {
+      console.log(markdown);
+    }
+    return 0;
+  }
 
   if (args.command === "diff") {
     if (!args.diffBase) {

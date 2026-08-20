@@ -268,6 +268,42 @@ describe("validate: selector rules (mustResideIn / mustNotImport)", () => {
     expect(validate(arch, source, new DependencyGraph(), rules)).toEqual([]);
   });
 
+  it("classes().decorated(...) flags a decorated class outside its required path", () => {
+    const arch = architecture("My System").layer("presentation", "presentation/**").build();
+    const rules = [classes().decorated("Controller").mustResideIn("presentation/**")];
+    const source: SourceModel = {
+      files: [
+        {
+          path: "domain/UserController.ts",
+          symbols: [
+            {
+              id: "domain/UserController.ts#UserController",
+              kind: "class",
+              name: "UserController",
+              file: "domain/UserController.ts",
+              exported: true,
+              decorators: ['@Controller("users")'],
+            },
+          ],
+        },
+      ],
+      packages: [],
+    };
+    const violations = validate(arch, source, new DependencyGraph(), rules);
+    expect(violations).toHaveLength(1);
+    expect(violations[0].message).toContain("must reside in");
+  });
+
+  it("classes().decorated(...) ignores a class without the decorator, even outside the path", () => {
+    const arch = architecture("My System").layer("presentation", "presentation/**").build();
+    const rules = [classes().decorated("Controller").mustResideIn("presentation/**")];
+    const source: SourceModel = {
+      files: [file("domain/PlainHelper.ts", ["PlainHelper"])], // no decorators at all
+      packages: [],
+    };
+    expect(validate(arch, source, new DependencyGraph(), rules)).toEqual([]);
+  });
+
   it("mustNotImport flags a file importing a forbidden path", () => {
     const arch = architecture("My System").build();
     const rules = [files().in("domain/**").mustNotImport("infrastructure/**")];

@@ -23,6 +23,13 @@ function fileOfNode(nodeId: string): string {
   return nodeId.split("#")[0] ?? nodeId;
 }
 
+/** "@Controller(\"users\")" -> "Controller", "@Injectable" -> "Injectable". */
+function decoratorName(raw: string): string {
+  const withoutAt = raw.startsWith("@") ? raw.slice(1) : raw;
+  const parenIndex = withoutAt.indexOf("(");
+  return parenIndex === -1 ? withoutAt : withoutAt.slice(0, parenIndex);
+}
+
 export function validate(
   architecture: Architecture,
   source: SourceModel,
@@ -144,6 +151,11 @@ export function validate(
         if (rule.selector.kind !== "any" && sym.kind !== rule.selector.kind) continue;
         if (rule.selector.namePattern && !matchesGlob(sym.name, rule.selector.namePattern)) continue;
         if (rule.selector.pathGlob && !matchesGlob(sym.file, rule.selector.pathGlob)) continue;
+        if (
+          rule.selector.decoratorPattern &&
+          !sym.decorators?.some((d) => matchesGlob(decoratorName(d), rule.selector.decoratorPattern!))
+        )
+          continue;
         if (!matchesGlob(sym.file, rule.pathGlob)) {
           violations.push({
             rule,

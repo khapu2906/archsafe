@@ -10,6 +10,10 @@
 - **[ci-cd.md](ci-cd.md)** — GitHub Actions (plain fail-the-build,
   SARIF → code scanning, JUnit → Tests tab, PR diff) and GitLab CI, plus
   adopting ArchSafe into an existing codebase via `baseline`.
+- **[ai-agents.md](ai-agents.md)** — `archsafe agent-rules` turns your
+  config into plain-English constraints an AI coding agent can read
+  before it writes code, and `--write CLAUDE.md`/`AGENTS.md` keeps them
+  in sync automatically.
 
 For installation and a first working example, see the root
 [README](../README.md#quick-start). For the full list of CLI flags and

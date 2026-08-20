@@ -160,7 +160,10 @@ example/
   - `forbidPackages(scope, ...pkgs)`
   - `moduleBoundary(name)` — also auto-enforced for any module that
     declares `.public(...)`, even without an explicit rule.
-  - `classes().matching(...).mustResideIn(...)`, `files().in(...).mustNotImport(...)`
+  - `classes().matching(...).decorated(...).mustResideIn(...)`,
+    `files().in(...).mustNotImport(...)` — `.decorated("Controller")`
+    matches against the decorator's name only, so it matches both
+    `@Controller` and `@Controller("users")`
   - `noCycles("symbol" | "file" | "module" | "layer")` — cycle detection
     via DFS over a grouped graph, at any of the four granularities from
     doc §21. Each granularity is genuinely independent: a cross-file
@@ -243,6 +246,12 @@ example/
     all descendant layers, and edges between two elements inside the
     same module don't count as coupling for that module. Always exits 0
     — it's a diagnostic, not a gate.
+  - `archsafe agent-rules --config archsafe.config.mts` — renders the
+    architecture + rules as plain-English markdown for an AI coding
+    agent to read before it writes code (not after `archsafe` fails in
+    CI); `--write CLAUDE.md` upserts it between marker comments so
+    re-running never duplicates or clobbers hand-written content. See
+    [`docs/ai-agents.md`](docs/ai-agents.md).
   - config supports either `rootDir` (simple mode, auto-discovers
     tsconfig.json), `projects: [tsconfig...]` (independent projects), or
     `solution: tsconfigPath` (TS project references) — plus optional
@@ -263,7 +272,7 @@ same as if `solution` weren't used for that particular package.
 npm test
 ```
 
-79 tests across `packages/core/test` (rule engine, graph cycle detection,
+87 tests across `packages/core/test` (rule engine, graph cycle detection,
 architecture builder, presets, metrics, glob matching), `packages/typescript/test`
 (analyzer, using real temp-dir TypeScript fixtures compiled through the
 actual Compiler API — no mocking), and `packages/cli/test` (JSON/SARIF/

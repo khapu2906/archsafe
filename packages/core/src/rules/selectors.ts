@@ -12,6 +12,11 @@ export class SymbolSelectorBuilder {
     return new SymbolSelectorBuilder({ ...this.selector, pathGlob });
   }
 
+  /** Restrict to symbols carrying a decorator whose name matches `pattern` (e.g. "Controller" matches both `@Controller` and `@Controller("users")`). */
+  decorated(pattern: string): SymbolSelectorBuilder {
+    return new SymbolSelectorBuilder({ ...this.selector, decoratorPattern: pattern });
+  }
+
   mustResideIn(pathGlob: string): Rule {
     return { kind: "mustResideIn", selector: this.selector, pathGlob };
   }

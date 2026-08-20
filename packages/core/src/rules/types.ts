@@ -4,6 +4,8 @@ export interface SymbolSelector {
   kind: SymbolKind | "any";
   namePattern?: string; // e.g. "*Controller"
   pathGlob?: string; // e.g. "presentation/**"
+  /** matched against the decorator's name (no "@", no call args) — e.g. "Controller" matches both `@Controller` and `@Controller("users")` */
+  decoratorPattern?: string;
 }
 
 export interface FileSelector {

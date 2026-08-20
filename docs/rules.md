@@ -102,8 +102,26 @@ UserController must reside in "presentation/**" but is in domain/UserController.
 
 `classes()` restricts to `kind: "class"`; swap in `interfaces()`,
 `functions()`, or `symbolsOfKind("enum")` for other kinds.
-`.matching(namePattern)` and `.in(pathGlob)` narrow further and can be
-combined; only `.mustResideIn(...)` is required to produce the rule.
+`.matching(namePattern)`, `.in(pathGlob)`, and `.decorated(namePattern)`
+narrow further and can be combined; only `.mustResideIn(...)` is
+required to produce the rule.
+
+### `.decorated(...)`
+
+Restrict the selector to symbols carrying a matching decorator —
+matched against the decorator's *name* only, so the pattern doesn't
+need to account for call arguments:
+
+```ts
+import { classes } from "@archsafe/core";
+
+// matches both `@Controller` and `@Controller("users")`
+const rules = [classes().decorated("Controller").mustResideIn("presentation/**")];
+```
+
+A class with no decorators, or a different one, is never checked by
+this rule regardless of where it lives — `.decorated(...)` narrows
+*which* symbols the rule even looks at, same as `.matching(...)`.
 
 ## `files().in(...).mustNotImport(...)`
 
