@@ -13,7 +13,7 @@ export default defineConfig([
     clean: true,
     target: "es2022",
     outDir: "dist",
-    external: ["@archsafe/core", "@archsafe/typescript"],
+    external: ["@archsafe/core", "@archsafe/typescript", "tsx"],
   },
   {
     entry: { bin: "src/bin.ts" },
@@ -24,6 +24,6 @@ export default defineConfig([
     target: "es2022",
     outDir: "dist",
     banner: { js: "#!/usr/bin/env node" },
-    external: ["@archsafe/core", "@archsafe/typescript"],
+    external: ["@archsafe/core", "@archsafe/typescript", "tsx"],
   },
 ]);

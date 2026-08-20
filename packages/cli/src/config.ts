@@ -23,16 +23,34 @@ export interface ArchSafeConfig {
   workspaceRoot?: string;
 }
 
+const TS_EXTENSIONS = new Set([".ts", ".mts", ".cts"]);
+
+/**
+ * Config files are usually TypeScript, but the published CLI runs as
+ * plain compiled JS with no TS-loading of its own — so a `.ts` config
+ * needs its own transpile-on-demand loader registered first, or Node's
+ * native `import()` fails outright ("Cannot use import statement
+ * outside a module") in every real (non-monorepo) install. `tsx` ships
+ * as a real dependency of this package for exactly this; only paid for
+ * (module resolution + hook registration) when the config is actually
+ * TypeScript.
+ */
 export async function loadConfig(configPath: string): Promise<ArchSafeConfig> {
-  const mod = await import(pathToFileURL(configPath).href);
-  const config: ArchSafeConfig | undefined = mod.default ?? mod.config;
-  const hasAnalysisTarget = !!config?.rootDir || !!config?.projects?.length || !!config?.solution;
-  if (!config?.architecture || !config?.rules || !hasAnalysisTarget) {
-    throw new Error(
-      `Config at ${configPath} must export a default (or "config") object with { architecture, rules } and one of { rootDir } | { projects } | { solution }`
-    );
+  const needsTranspile = TS_EXTENSIONS.has(path.extname(configPath));
+  const unregister = needsTranspile ? (await import("tsx/esm/api")).register() : undefined;
+  try {
+    const mod = await import(pathToFileURL(configPath).href);
+    const config: ArchSafeConfig | undefined = mod.default ?? mod.config;
+    const hasAnalysisTarget = !!config?.rootDir || !!config?.projects?.length || !!config?.solution;
+    if (!config?.architecture || !config?.rules || !hasAnalysisTarget) {
+      throw new Error(
+        `Config at ${configPath} must export a default (or "config") object with { architecture, rules } and one of { rootDir } | { projects } | { solution }`
+      );
+    }
+    return config;
+  } finally {
+    unregister?.();
   }
-  return config;
 }
 
 /**

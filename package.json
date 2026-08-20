@@ -15,6 +15,7 @@
   "scripts": {
     "test": "vitest run",
     "build": "npm run build -w @archsafe/core && npm run build -w @archsafe/typescript && npm run build -w @archsafe/cli",
-    "clean": "rm -rf packages/*/dist"
+    "clean": "rm -rf packages/*/dist",
+    "docs:dev": "npx --yes serve docs"
   }
 }

@@ -4,8 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { validate } from "@archsafe/core";
 import { analyze } from "@archsafe/typescript";
-import { fingerprint } from "./report.js";
-import type { DiffResult } from "./report.js";
+import { fingerprint } from "./report";
+import type { DiffResult } from "./report";
 import type { ArchSafeConfig } from "./config";
 import { buildAnalyzeOptions } from "./config";
 

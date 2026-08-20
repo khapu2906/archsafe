@@ -13,10 +13,10 @@ import {
   printDiffReport,
   toDiffJsonReport,
   fingerprint,
-} from "./report.js";
-import type { ArchSafeConfig } from "./config.js";
-import { loadConfig, buildAnalyzeOptions } from "./config.js";
-import { diffAgainstRef } from "./diff.js";
+} from "./report";
+import type { ArchSafeConfig } from "./config";
+import { loadConfig, buildAnalyzeOptions } from "./config";
+import { diffAgainstRef } from "./diff";
 
 interface CliArgs {
   command: "check" | "baseline" | "diff";
@@ -32,7 +32,7 @@ function parseArgs(argv: string[]): CliArgs {
     command: "check",
     config: "archsafe.config.ts",
     format: "cli",
-    baselinePath: ".archsafe-baseline.json",
+    baselinePath: ".archsafe-baselineon",
     useBaseline: false,
   };
   const positional = argv.filter((a) => !a.startsWith("-"));

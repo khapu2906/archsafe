@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { SourceModel, Violation } from "@archsafe/core";
 import { architecture, DependencyGraph } from "@archsafe/core";
-import { toJsonReport, toSarifReport, toMetricsReport, toHtmlReport, toJUnitReport } from "../src/report.js";
+import { toJsonReport, toSarifReport, toMetricsReport, toHtmlReport, toJUnitReport } from "../src/report";
 
 const source: SourceModel = {
   files: [

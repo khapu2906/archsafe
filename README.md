@@ -1,12 +1,104 @@
 # ArchSafe (prototype)
 
-A working slice of the v0.1 MVP described in the design doc: define an
-architecture, analyze real TypeScript with the Compiler API, build a
-symbol-level dependency graph, and validate it against rules.
+Define your architecture as code, enforce it against real TypeScript
+with the Compiler API, and fail CI when a layer/module boundary is
+violated — with rich reports (SARIF, JUnit, HTML) and a git-aware PR
+diff so pre-existing debt never blocks a build.
+
+## Quick start
+
+```bash
+npm install -D @archsafe/cli @archsafe/core
+```
+
+Create `archsafe.config.mts` at the root of **your own project** — the
+`.mts` extension (not `.ts`) matters if your project's `package.json`
+doesn't already have `"type": "module"`: Node always treats `.mts` as
+ESM regardless, so you don't have to convert your whole project to get
+a `.ts`-based config working. (Already `"type": "module"`? `.ts` works
+identically — `archsafe.config.ts` is what every example in this repo
+uses.)
+
+```ts
+import { architecture, presetRules } from "@archsafe/core";
+
+export default {
+  // .preset("clean") adds domain/application/infrastructure/presentation
+  // layers with the standard glob per layer — override any of them, e.g.
+  // .preset("clean", { domain: "src/domain/**" })
+  architecture: architecture("My App").preset("clean").build(),
+  rules: presetRules("clean"),
+  rootDir: "./src",
+};
+```
+
+Run it:
+
+```bash
+npx archsafe --config archsafe.config.mts
+```
+
+```
+ArchSafe
+
+Architecture: My App
+
+Source
+──────────────────────────────────────────────────
+Files:   42
+Symbols: 118
+Edges:   203
+
+Violations
+──────────────────────────────────────────────────
+✓ none
+
+Architecture check passed.
+```
+
+Wire it into CI: exit code is `1` on any violation (`0` on pass, `2` on
+a config error), so `archsafe --config archsafe.config.mts` alone is
+enough to fail a build. For richer output, `--format sarif` (GitHub
+code scanning / inline PR annotations), `--format junit` (a "Tests" tab
+in most CI systems), or `archsafe diff --base origin/main` (fail only
+on violations the current PR actually introduces) — see the **CLI**
+section under "What's implemented" below for the full list of formats,
+or [`docs/ci-cd.md`](docs/ci-cd.md) for full, working GitHub
+Actions/GitLab CI YAML.
+
+Don't have layers named domain/application/infrastructure/presentation?
+Skip the preset and define your own architecture instead:
+
+```ts
+import { architecture, allow, forbid } from "@archsafe/core";
+
+export default {
+  architecture: architecture("My App")
+    .layer("api", "src/api/**")
+    .layer("services", "src/services/**")
+    .layer("db", "src/db/**")
+    .build(),
+  rules: [
+    allow("api", "services"),
+    allow("services", "db"),
+    forbid("api", "db"), // routes must go through services, not straight to the DB layer
+  ],
+  rootDir: "./src",
+};
+```
+
+See [`docs/rules.md`](docs/rules.md) for every rule type
+(`forbidPackages`, `moduleBoundary`, `mustResideIn`, `mustNotImport`,
+`noCycles`) with a working example and the exact violation message
+each produces, and [`docs/concepts.md`](docs/concepts.md) for the full
+layer/module/public-API/preset model.
 
 ## Layout
 
 ```
+docs/           concepts, every rule type with examples, CI/CD recipes
+                (see docs/README.md)
+
 packages/
   core/         framework-agnostic model, graph, rules, rule engine
                 (no dependency on TypeScript itself)
@@ -171,12 +263,13 @@ same as if `solution` weren't used for that particular package.
 npm test
 ```
 
-77 tests across `packages/core/test` (rule engine, graph cycle detection,
+79 tests across `packages/core/test` (rule engine, graph cycle detection,
 architecture builder, presets, metrics, glob matching), `packages/typescript/test`
 (analyzer, using real temp-dir TypeScript fixtures compiled through the
 actual Compiler API — no mocking), and `packages/cli/test` (JSON/SARIF/
-HTML/JUnit/metrics report shape, and `diff` against a real temp git repo
-with actual `git worktree` commands — no mocking there either). Includes
+HTML/JUnit/metrics report shape; `diff` against a real temp git repo with
+actual `git worktree` commands; `loadConfig` against real temp-dir
+config files — no mocking anywhere in that package either). Includes
 regression tests for every real bug found during manual testing along
 the way:
 
@@ -198,6 +291,15 @@ the way:
   `path.relative(repoRoot, configDir)` produced a `../..`-laden path
   that walked straight back to the original (unresolved) `configDir` —
   fixed by resolving symlinks on both sides before diffing paths
+- the published CLI (`dist/bin.js`, no `tsx` registered globally like
+  the dev-only `bin/archsafe.mjs` script) couldn't load a real user's
+  `archsafe.config.ts` at all — `Cannot use import statement outside a
+  module` — since nothing was transpiling it anymore. Only surfaced by
+  testing against an actual `npm pack`-installed tarball in a scratch
+  project, not by running inside this monorepo (where the workspace
+  root's own `tsx`/`"type": "module"` masked the gap). Fixed by having
+  `loadConfig()` register `tsx` itself (a real dependency of
+  `@archsafe/cli` now) only when the config file is TS.
 
 ## Run it
 
@@ -253,13 +355,8 @@ npm run clean     # rm -rf packages/*/dist
   publish time, and during local dev `npm workspaces` links the local
   package regardless, since the local version satisfies the range.
 
-**Not yet resolved before an actual `npm publish`:**
-- `@archsafe/cli` is already taken on npm by an unrelated, pre-existing
-  project (`archsafe/archsafe` by phodal — a real, established
-  architecture-governance tool with the same name). `@archsafe/core` and
-  `@archsafe/typescript` are free, but publishing under the same
-  `@archsafe` scope/name as that project risks real confusion. Needs a
-  naming decision before anything ships.
-- No `LICENSE` file yet, and no git remote to put in `package.json`'s
-  `repository` field — both need to exist before a real publish, and
-  aren't something to fill in with a guessed value.
+**Not yet resolved before an actual `npm publish`:** no git remote yet
+to put in `package.json`'s `repository` field — not something to fill
+in with a guessed value. (`@archsafe/core`, `@archsafe/typescript`,
+`@archsafe/cli` are all unclaimed on npm, and `LICENSE` — MIT — is in
+place.)

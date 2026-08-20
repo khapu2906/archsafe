@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@archsafe/core": "^0.1.0",
-    "@archsafe/typescript": "^0.1.0"
+    "@archsafe/typescript": "^0.1.0",
+    "tsx": "^4.16.0"
   }
 }
