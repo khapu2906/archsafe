@@ -8,7 +8,7 @@
     "url": "git+https://github.com/khapu2906/archsafe.git",
     "directory": "packages/core"
   },
-  "homepage": "https://github.com/khapu2906/archsafe/tree/main/packages/core#readme",
+  "homepage": "https://archsafe.vercel.app/",
   "bugs": {
     "url": "https://github.com/khapu2906/archsafe/issues"
   },
