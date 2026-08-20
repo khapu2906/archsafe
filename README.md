@@ -5,6 +5,8 @@ with the Compiler API, and fail CI when a layer/module boundary is
 violated — with rich reports (SARIF, JUnit, HTML) and a git-aware PR
 diff so pre-existing debt never blocks a build.
 
+See [CHANGELOG.md](CHANGELOG.md) for what's shipped so far, grouped by package.
+
 ## Quick start
 
 ```bash
