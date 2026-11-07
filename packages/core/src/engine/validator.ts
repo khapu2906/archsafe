@@ -167,19 +167,32 @@ export function validate(
     }
 
     if (rule.kind === "mustNotImport") {
+      // one violation per (importing file, imported file) pair
+      const reported = new Set<string>();
+      const report = (fromFile: string, toFile: string, from: string, to: string) => {
+        if (rule.selector.pathGlob && !matchesGlob(fromFile, rule.selector.pathGlob)) return;
+        if (!matchesGlob(toFile, rule.targetGlob)) return;
+        const key = `${fromFile}\0${toFile}`;
+        if (reported.has(key)) return;
+        reported.add(key);
+        violations.push({
+          rule,
+          from,
+          to,
+          file: fromFile,
+          message: `${fromFile} must not import "${rule.targetGlob}" (imports ${toFile})`,
+        });
+      };
+
+      // file-level import list from the analyzer (internal imports, by
+      // resolved path — catches aliases, type-only and unused imports)
+      for (const f of source.files) {
+        for (const toFile of f.imports ?? []) report(f.path, toFile, f.path, toFile);
+      }
+      // explicit "imports" edges in the graph (e.g. from custom analyzers)
       for (const edge of graph.getEdges()) {
         if (edge.type !== "imports" || !edge.file) continue;
-        if (rule.selector.pathGlob && !matchesGlob(edge.file, rule.selector.pathGlob)) continue;
-        const toFile = fileOfNode(edge.to);
-        if (matchesGlob(toFile, rule.targetGlob)) {
-          violations.push({
-            rule,
-            from: edge.from,
-            to: edge.to,
-            file: edge.file,
-            message: `${edge.file} must not import "${rule.targetGlob}" (imports ${toFile})`,
-          });
-        }
+        report(edge.file, fileOfNode(edge.to), edge.from, edge.to);
       }
     }
   }

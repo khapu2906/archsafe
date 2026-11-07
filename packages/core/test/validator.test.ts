@@ -320,6 +320,38 @@ describe("validate: selector rules (mustResideIn / mustNotImport)", () => {
   });
 });
 
+describe("validate: mustNotImport via SourceFile.imports (regression — was: only graph \"imports\" edges were checked, which the analyzer only emits for external packages)", () => {
+  it("flags a file whose analyzer-recorded imports match the target glob, once per file pair", () => {
+    const arch = architecture("My System").build();
+    const rules = [files().in("domain/**").mustNotImport("infrastructure/**")];
+    const source: SourceModel = {
+      files: [
+        { ...file("domain/A.ts", ["A"]), imports: ["infrastructure/B.ts", "domain/C.ts"] },
+        file("infrastructure/B.ts", ["B"]),
+        file("domain/C.ts", ["C"]),
+      ],
+      packages: [],
+    };
+    const graph = new DependencyGraph();
+    // same pair also present as an explicit edge -> must not double-report
+    graph.addEdge({ from: "domain/A.ts#A", to: "infrastructure/B.ts#B", type: "imports", file: "domain/A.ts" });
+
+    const violations = validate(arch, source, graph, rules);
+    expect(violations).toHaveLength(1);
+    expect(violations[0].message).toBe('domain/A.ts must not import "infrastructure/**" (imports infrastructure/B.ts)');
+  });
+
+  it("ignores files outside the selector", () => {
+    const arch = architecture("My System").build();
+    const rules = [files().in("domain/**").mustNotImport("infrastructure/**")];
+    const source: SourceModel = {
+      files: [{ ...file("application/A.ts", ["A"]), imports: ["infrastructure/B.ts"] }],
+      packages: [],
+    };
+    expect(validate(arch, source, new DependencyGraph(), rules)).toEqual([]);
+  });
+});
+
 describe("validate: noCycles", () => {
   it("detects a layer-level cycle", () => {
     const arch = architecture("My System").layer("domain", "domain/**").layer("infrastructure", "infrastructure/**").build();

@@ -87,6 +87,41 @@ function declKindOf(node: ts.Node): SymbolKind | undefined {
   return undefined;
 }
 
+interface TopLevelDecl {
+  /** node whose subtree is scanned for dependencies */
+  node: ts.Node;
+  /** node carrying modifiers / decorators (the VariableStatement for variables) */
+  modifierNode: ts.Node;
+  nameNode: ts.Identifier;
+  kind: SymbolKind;
+}
+
+/**
+ * Top-level declarations of a source file that become symbols:
+ * class / interface / function / type / enum, plus `const` / `let` / `var`
+ * variables (e.g. `export const start = () => connect()`), so code living
+ * in variable initializers isn't invisible to the dependency graph.
+ */
+function topLevelDecls(sf: ts.SourceFile): TopLevelDecl[] {
+  const out: TopLevelDecl[] = [];
+  ts.forEachChild(sf, (node) => {
+    const kind = declKindOf(node);
+    if (kind) {
+      const nameNode = (node as ts.NamedDeclaration).name;
+      if (nameNode && ts.isIdentifier(nameNode)) out.push({ node, modifierNode: node, nameNode, kind });
+      return;
+    }
+    if (ts.isVariableStatement(node)) {
+      for (const decl of node.declarationList.declarations) {
+        if (ts.isIdentifier(decl.name)) {
+          out.push({ node: decl, modifierNode: node, nameNode: decl.name, kind: "variable" });
+        }
+      }
+    }
+  });
+  return out;
+}
+
 function isExported(node: ts.Node): boolean {
   const mods = ts.canHaveModifiers(node) ? ts.getModifiers(node) : undefined;
   return !!mods?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
@@ -291,16 +326,28 @@ function analyzeProject(
   // can be resolved to *our* ids even when visited out of order.
   for (const sf of program.getSourceFiles()) {
     if (!projectFileSet.has(path.resolve(sf.fileName))) continue;
-    ts.forEachChild(sf, (node) => {
-      const kind = declKindOf(node);
-      if (!kind) return;
-      const name = (node as ts.NamedDeclaration).name?.getText(sf);
-      if (!name) return;
-      const id = `${relPath(sf.fileName)}#${name}`;
-      const tsSymbol = checker.getSymbolAtLocation((node as ts.NamedDeclaration).name!);
+    for (const { nameNode } of topLevelDecls(sf)) {
+      const id = `${relPath(sf.fileName)}#${nameNode.text}`;
+      const tsSymbol = checker.getSymbolAtLocation(nameNode);
       if (tsSymbol) declaredSymbols.set(tsSymbol, id);
-    });
+    }
   }
+
+  /** Resolve an identifier (following import aliases) to one of *our* symbol ids. */
+  const resolveIdentifierTarget = (ident: ts.Identifier): string | undefined => {
+    const sym = checker.getSymbolAtLocation(ident);
+    if (!sym) return undefined;
+    const resolved = sym.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym) : sym;
+    return declaredSymbols.get(resolved);
+  };
+
+  /** Resolve an import/export module specifier to a workspace-relative internal file path. */
+  const resolveInternalFile = (spec: string, containingFile: string): string | undefined => {
+    if (isExternalImport(spec, containingFile)) return undefined;
+    const resolved = ts.resolveModuleName(spec, containingFile, project.compilerOptions, ts.sys);
+    const targetFile = resolved.resolvedModule?.resolvedFileName;
+    return targetFile ? relPath(targetFile) : undefined;
+  };
 
   const resolveTypeRefTarget = (node: ts.TypeReferenceNode): string | undefined => {
     const sym = checker.getSymbolAtLocation(node.typeName);
@@ -358,26 +405,37 @@ function analyzeProject(
     // Only internal (non-external) targets are recorded — re-exporting a
     // third-party package doesn't affect module-boundary classification.
     const reExports: string[] = [];
+    // every internal file this file imports (static imports — including
+    // `import type`, side-effect imports and `import x = require()` — plus
+    // re-exports), regardless of whether / how the binding is used.
+    const imports = new Set<string>();
     ts.forEachChild(sf, (node) => {
-      if (!ts.isExportDeclaration(node) || !node.moduleSpecifier || !ts.isStringLiteral(node.moduleSpecifier)) return;
-      const spec = node.moduleSpecifier.text;
-      if (isExternalImport(spec, sf.fileName)) return;
-      const resolved = ts.resolveModuleName(spec, sf.fileName, project.compilerOptions, ts.sys);
-      const targetFile = resolved.resolvedModule?.resolvedFileName;
-      if (targetFile) reExports.push(relPath(targetFile));
+      let spec: string | undefined;
+      if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+        spec = node.moduleSpecifier.text;
+      } else if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+        spec = node.moduleSpecifier.text;
+      } else if (
+        ts.isImportEqualsDeclaration(node) &&
+        ts.isExternalModuleReference(node.moduleReference) &&
+        ts.isStringLiteral(node.moduleReference.expression)
+      ) {
+        spec = node.moduleReference.expression.text;
+      }
+      if (spec === undefined) return;
+      const targetFile = resolveInternalFile(spec, sf.fileName);
+      if (!targetFile) return;
+      imports.add(targetFile);
+      if (ts.isExportDeclaration(node)) reExports.push(targetFile);
     });
 
-    ts.forEachChild(sf, (node) => {
-      const kind = declKindOf(node);
-      if (!kind) return;
-      const name = (node as ts.NamedDeclaration).name?.getText(sf);
-      if (!name) return;
+    for (const { node, modifierNode, nameNode, kind } of topLevelDecls(sf)) {
+      const name = nameNode.text;
       const id = `${rel}#${name}`;
-      const decorators = (ts.canHaveDecorators(node) ? ts.getDecorators(node) : undefined)?.map(
+      const decorators = (ts.canHaveDecorators(modifierNode) ? ts.getDecorators(modifierNode) : undefined)?.map(
         (d) => `@${d.expression.getText(sf)}`
       );
 
-      const nameNode = (node as ts.NamedDeclaration).name!;
       const { line, character } = sf.getLineAndCharacterOfPosition(nameNode.getStart(sf));
 
       symbols.push({
@@ -385,7 +443,7 @@ function analyzeProject(
         kind,
         name,
         file: rel,
-        exported: isExported(node),
+        exported: isExported(modifierNode),
         decorators,
         line: line + 1,
         column: character + 1,
@@ -393,10 +451,14 @@ function analyzeProject(
       graph.addNode(id);
 
       const handledTypeRefs = new Set<ts.TypeReferenceNode>();
+      // targets already linked from this declaration, so a value usage of
+      // something already reached via a type/heritage edge isn't duplicated
+      const linkedTargets = new Set<string>();
       const addEdge = (target: ts.TypeReferenceNode, type: "extends" | "implements" | "injects" | "dependsOn") => {
         const targetId = resolveTypeRefTarget(target);
         handledTypeRefs.add(target);
         if (targetId && targetId !== id) {
+          linkedTargets.add(targetId);
           graph.addEdge({ from: id, to: targetId, type, file: rel });
         }
       };
@@ -411,6 +473,7 @@ function analyzeProject(
             const resolved = sym && sym.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym) : sym;
             const targetId = resolved && declaredSymbols.get(resolved);
             if (targetId && targetId !== id) {
+              linkedTargets.add(targetId);
               graph.addEdge({ from: id, to: targetId, type, file: rel });
             }
           }
@@ -445,13 +508,32 @@ function analyzeProject(
             importedPackagesSeen.add(pkg);
             graph.addEdge({ from: id, to: `pkg:${pkg}`, type: "imports", file: rel });
           }
+          // value usage of one of our own symbols: `new Db()`, `connect()`,
+          // `pool.size`, passing a class as an argument, ...
+          const targetId = resolveIdentifierTarget(n);
+          if (targetId && targetId !== id && !linkedTargets.has(targetId)) {
+            linkedTargets.add(targetId);
+            const parent = n.parent;
+            const type =
+              ts.isNewExpression(parent) && parent.expression === n
+                ? "creates"
+                : ts.isCallExpression(parent) && parent.expression === n
+                  ? "calls"
+                  : "references";
+            graph.addEdge({ from: id, to: targetId, type, file: rel });
+          }
         }
         ts.forEachChild(n, visit);
       };
       ts.forEachChild(node, visit);
-    });
+    }
 
-    sourceFiles.push({ path: rel, symbols, reExports: reExports.length ? reExports : undefined });
+    sourceFiles.push({
+      path: rel,
+      symbols,
+      reExports: reExports.length ? reExports : undefined,
+      imports: imports.size ? [...imports] : undefined,
+    });
   }
 }
 

@@ -313,3 +313,70 @@ export class Second {}
     expect(first?.column).toBe(14); // "export class " is 13 chars
   });
 });
+
+describe("analyze: value usages + file imports (regression — was: only type-position references produced edges, and internal imports were never recorded, so `new X()` / `fn()` / aliased imports slipped past forbid & mustNotImport)", () => {
+  const fixture = () =>
+    writeFixture({
+      "tsconfig.json": JSON.stringify({
+        compilerOptions: {
+          target: "ES2020",
+          module: "ESNext",
+          moduleResolution: "Bundler",
+          baseUrl: ".",
+          paths: { "@infra/*": ["src/infrastructure/*"] },
+        },
+        include: ["src"],
+      }),
+      "src/infrastructure/Db.ts": `
+        export class Db { query() {} }
+        export function connect(): void {}
+        export const pool = { size: 1 };
+      `,
+      "src/domain/ValueUse.ts": `
+        import { Db, connect, pool } from "@infra/Db";
+        export class ValueUse { run() { const d = new Db(); connect(); return pool.size; } }
+      `,
+      "src/domain/ArrowUse.ts": `
+        import { connect } from "../infrastructure/Db";
+        export const start = () => connect();
+      `,
+      "src/domain/TypeOnly.ts": `
+        import type { Db } from "@infra/Db";
+        export interface Holder { db: Db }
+      `,
+      "src/domain/Unused.ts": `
+        import "../infrastructure/Db";
+        export class Unused {}
+      `,
+    });
+
+  it("creates edges for `new`, calls and plain references to internal symbols (incl. via path alias)", () => {
+    const dir = fixture();
+    const { graph } = analyze({ rootDir: path.join(dir, "src") });
+    const edges = graph.edgesFrom("domain/ValueUse.ts#ValueUse").map((e) => `${e.type}:${e.to}`).sort();
+    expect(edges).toEqual([
+      "calls:infrastructure/Db.ts#connect",
+      "creates:infrastructure/Db.ts#Db",
+      "references:infrastructure/Db.ts#pool",
+    ]);
+  });
+
+  it("treats top-level variables as symbols so code in their initializers is analyzed", () => {
+    const dir = fixture();
+    const { source, graph } = analyze({ rootDir: path.join(dir, "src") });
+    const arrowFile = source.files.find((f) => f.path === "domain/ArrowUse.ts")!;
+    expect(arrowFile.symbols.map((s) => `${s.kind}:${s.name}:${s.exported}`)).toEqual(["variable:start:true"]);
+    expect(graph.edgesFrom("domain/ArrowUse.ts#start").map((e) => e.to)).toEqual(["infrastructure/Db.ts#connect"]);
+  });
+
+  it("records every internal import per file — relative, aliased, type-only and side-effect", () => {
+    const dir = fixture();
+    const { source } = analyze({ rootDir: path.join(dir, "src") });
+    const importsOf = (p: string) => source.files.find((f) => f.path === p)?.imports;
+    expect(importsOf("domain/ValueUse.ts")).toEqual(["infrastructure/Db.ts"]);
+    expect(importsOf("domain/ArrowUse.ts")).toEqual(["infrastructure/Db.ts"]);
+    expect(importsOf("domain/TypeOnly.ts")).toEqual(["infrastructure/Db.ts"]);
+    expect(importsOf("domain/Unused.ts")).toEqual(["infrastructure/Db.ts"]);
+    expect(importsOf("infrastructure/Db.ts")).toBeUndefined();
+  });
+});

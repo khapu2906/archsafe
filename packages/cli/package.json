@@ -1,6 +1,6 @@
 {
   "name": "@archsafe/cli",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "CLI for ArchSafe — enforce architecture rules against a real TypeScript codebase in CI.",
   "license": "MIT",
   "repository": {
@@ -34,8 +34,8 @@
     "build": "tsup"
   },
   "dependencies": {
-    "@archsafe/core": "^0.1.0",
-    "@archsafe/typescript": "^0.1.0",
+    "@archsafe/core": "^0.1.1",
+    "@archsafe/typescript": "^0.1.1",
     "tsx": "^4.16.0"
   }
 }

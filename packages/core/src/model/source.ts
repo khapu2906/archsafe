@@ -48,6 +48,14 @@ export interface SourceFile {
    * file is still reachable through the public surface.
    */
   reExports?: string[];
+  /**
+   * Internal files (same path scheme as `path`) this file statically
+   * imports or re-exports from — resolved through the real module
+   * resolution, so relative paths and tsconfig path aliases both land on
+   * the actual target file. Recorded regardless of how (or whether) the
+   * imported bindings are used. Used by `mustNotImport`.
+   */
+  imports?: string[];
 }
 
 export interface SourcePackage {

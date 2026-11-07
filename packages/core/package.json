@@ -1,6 +1,6 @@
 {
   "name": "@archsafe/core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Architecture model, dependency graph, and rule engine for ArchSafe — framework-agnostic, no TypeScript-specific analysis.",
   "license": "MIT",
   "repository": {

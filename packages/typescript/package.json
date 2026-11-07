@@ -1,6 +1,6 @@
 {
   "name": "@archsafe/typescript",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "TypeScript Compiler API analyzer for ArchSafe — builds a symbol-level source model and dependency graph from real tsconfig.json projects.",
   "license": "MIT",
   "repository": {
@@ -31,7 +31,7 @@
     "build": "tsup"
   },
   "dependencies": {
-    "@archsafe/core": "^0.1.0",
+    "@archsafe/core": "^0.1.1",
     "typescript": "^5.5.0"
   }
 }

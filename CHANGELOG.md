@@ -2,6 +2,13 @@
 
 All notable changes across the `archsafe` packages. Grouped by package; format loosely follows [Keep a Changelog](https://keepachangelog.com/). Nothing has been published to npm yet — everything below is pre-`0.1.0` release history.
 
+## 0.1.1 — 2026-11-07 (`@archsafe/core`, `@archsafe/typescript`, `@archsafe/cli`)
+
+**Fixed**
+- `@archsafe/typescript`: value usages of internal symbols (`new Db()`, `connect()`, `pool.size`, ...) now produce `creates` / `calls` / `references` edges. Previously only type-position references did, so `forbid` / `allow` silently missed real runtime dependencies.
+- `@archsafe/typescript`: top-level `const` / `let` / `var` declarations are now symbols (`kind: "variable"`), so code in e.g. `export const start = () => connect()` is analyzed.
+- `@archsafe/core` + `@archsafe/typescript`: `files().in(...).mustNotImport(...)` now catches internal imports. The analyzer records every resolved internal import per file (`SourceFile.imports` — relative, path-aliased, `import type`, side-effect and re-exports), and the validator checks it. Previously the rule only looked at `imports` graph edges, which the analyzer only emitted for external packages, so it never fired on real code.
+
 ## 2026-08-20
 
 ### `@archsafe/core` 0.1.0
